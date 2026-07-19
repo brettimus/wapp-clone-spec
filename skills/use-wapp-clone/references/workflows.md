@@ -39,7 +39,7 @@ external seen-store—not the clone—decides freshness.
 
 ## Browser-agent UI
 
-Use semantic locators for Admin token, Connect, New conversation, Phone number,
+Use semantic locators for Simulator token, Connect, New conversation, Phone number,
 Message, Send, thread name, and reply-button title. Wait on visible connection
 or transcript changes. Capture the relevant transcript element and identifier.
 

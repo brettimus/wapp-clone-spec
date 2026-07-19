@@ -14,7 +14,8 @@ not the full product or Cloud API.
 - Inbound text, button/list/template replies, image, audio with voice true/false,
   document, explicit video/sticker unsupported handling, and status-only shapes.
 - Exact-raw-body HMAC, verification challenge, status progression, and redelivery.
-- Separate Graph and admin credentials with opaque control auth failure.
+- Separate Graph, simulator, and operator credentials with opaque private-plane
+  auth failure.
 - Deterministic transcript, catch-up, live events, and outbound waits.
 
 ## Intentional simplifications

@@ -20,7 +20,9 @@ explains local, container, private-network, tunnel, and staging arrangements.
 
 ## Core goals
 
-- Run as one Node.js 20+ process with one SQLite database and filesystem media.
+- Run as one TypeScript Node.js process with one SQLite database and filesystem
+  media. Node 20 requires a compatible SQLite package; built-in `node:sqlite`
+  requires Node 22.5 or newer.
 - Exercise quick-app's send, retry, media, webhook, and dedup behavior with
   deterministic fixtures and evidence.
 - Be deterministic and observable enough for both human and autonomous testing.
@@ -43,6 +45,8 @@ thread. Every later stage preserves that gate.
 - `docs/connectivity-topologies.md` — generalized deployment and reachability guide
 - `docs/using-the-clone.md` — human and agent workflows
 - `docs/source-lineage.md` — source documents and independent review record
+- `docs/build-evaluation.md` — findings from two blind independent implementations
+- `evaluation/stage1-blackbox.mjs` — common cross-implementation Stage 1 harness
 - `skills/use-wapp-clone/` — installable Agent Skill for testing with the clone
 
 ## Conformance

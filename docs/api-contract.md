@@ -14,7 +14,17 @@ for one plane MUST NOT authorize another plane.
 ## Open routes
 
 - `GET /healthz` → `200 {"status":"ok","service":"wapp-clone"}`
-- `GET /build-info` → service, non-secret commit identifier, and response time
+- `GET /build-info` → 200
+  `{"service":"wapp-clone","commit":"<non-empty string>","ts":<unix milliseconds integer>,"conformance_stage":"<numeric stage string>"}`.
+  `conformance_stage` is the highest fully completed numeric stage encoded as a
+  string; optional later features do not advance it past an incomplete gate.
+
+Unknown routes beneath `/sim`, `/__twin`, `/media`, or `/vN.N` return JSON 404.
+At the root, `POST /<one-segment>/messages` and `GET /<10-or-more-digits>` are
+the only Graph resource patterns; unsupported methods on them return JSON 404.
+A GET outside those namespaces/patterns with
+`Accept: text/html` serves the SPA as 200 `text/html`; other unknown requests
+return JSON 404 `{"error":"not_found"}`.
 
 ## Graph compatibility plane
 
@@ -41,8 +51,9 @@ Accept these outbound shapes:
 {"messaging_product":"whatsapp","status":"read","message_id":"wamid.example","typing_indicator":{"type":"text"}}
 ```
 
-Send success returns a Meta-shaped `messaging_product`, `contacts`, and
-`messages[0].id`; read/typing returns `{"success":true}`. The compatibility
+Send success is HTTP 200 and returns a Meta-shaped `messaging_product`, `contacts`, and
+`messages[0].id`; read/typing is HTTP 200 and returns `{"success":true}` even
+for an unknown message ID. It creates no simulator event. The compatibility
 consumer checks status more strongly than the success body, so optional realistic
 fields are twin contract—not claims about every Meta API version.
 
@@ -64,7 +75,9 @@ stored MIME type. Reject tampering, expiry, unknown IDs, and traversal attempts.
 Required operations and exact common envelopes:
 
 - `PUT /sim/contacts/:wa_id` with
-  `{"profile_name":"Test User","on_whatsapp":true}` → 200 contact object
+  `{"profile_name":"Test User","on_whatsapp":true}` → 200
+  `{"wa_id":"...","profile_name":"Test User","on_whatsapp":true}`.
+  Upsert is idempotent and creates neither an event nor a thread until a message exists.
 - `GET /sim/threads` → 200 `{"threads":[Thread],"latest_seq":N}`
 - `GET /sim/threads/:wa_id/events?after=N` → 200
   `{"events":[Event],"latest_seq":N}`; `after` is exclusive
@@ -78,7 +91,9 @@ Required operations and exact common envelopes:
 - `GET /sim/ws?wa_id=&after=&token=` — live events; query token only here
 
 `Thread` includes `wa_id`, `profile_name`, `last_event_seq`, `last_message_at_ms`,
-and `unread_count`. `Event` is:
+and `unread_count`. Unread count is the number of inbound message events since
+the most recent successful read/typing request referencing an inbound wamid;
+it starts at zero and never becomes negative. `Event` is:
 
 ```json
 {"seq":17,"wa_id":"15551234567","kind":"message","direction":"outbound","wamid":"wamid.opaque","message_type":"text","payload":{},"at_ms":1750000000123}
@@ -97,6 +112,12 @@ socket, read events after the requested sequence, send replay in sequence order,
 then deliver only live events with a greater sequence; clients deduplicate by
 global `seq`.
 
+Message-event payloads preserve the documented message fragment: text uses
+`{"text":{"body":"..."}}`; interactive events use `{"interactive":{...}}`;
+media events use the provider-shaped media object under their type key. Status
+events use `{"status":"sent|delivered|read|failed","errors":[]}`. Delivery
+events use `{"attempt_id":N,"http_status":N|null,"ok":boolean}`.
+
 `Inject` is discriminated by `kind`. Text uses `{"kind":"text","text":"..."}`;
 reply kinds add `id`, `title`, and optional `context_wamid`; media kinds add
 `media_id`, optional `caption`, and `allow_missing_media` (default false).
@@ -107,6 +128,11 @@ Injection kinds required by the target consumer: `text`, `button_reply`,
 `video`, `sticker`, `unsupported`, and `status_only`. Media injection MUST reject
 unknown media IDs unless an explicit `allow_missing_media: true` negative-test
 flag is present.
+
+`status_only` uses
+`{"kind":"status_only","wamid":"wamid.opaque","status":"sent|delivered|read|failed","recipient_id":"1555...","errors":[]}`.
+It delivers a status webhook, persists a status event, and contains no contacts
+or messages array. `errors` is required only for `failed`.
 
 The upload endpoint MUST reject malformed base64 and enforce a configurable
 request limit. Multipart MAY be offered as an additional encoding.
@@ -130,6 +156,14 @@ one webhook retry, and 250 ms retry delay. Retry network failures, timeouts, and
 5xx; do not retry 2xx or 4xx. Injection returns after the configured bounded
 attempts finish. Status delays MUST satisfy `sent <= delivered <= read`; use a
 separate fault action for out-of-order status testing.
+
+The full config response uses all fields above. `app_secret` and `verify_token`
+are returned as `null` when unset and `"[redacted]"` when set. Bearer tokens are
+never part of this response. When `callback_url` is null, injection succeeds
+with `delivery_attempt_id:null` and no delivery event. When configured delivery
+exhausts attempts, injection still returns 202 because the user action was
+accepted; it returns the last attempt ID and records a failed delivery event.
+Exact-byte HMAC is required in Stage 1 whenever `app_secret` is configured.
 
 Verification returns 200
 `{"ok":boolean,"status":N,"challenge_sent":"...","challenge_echoed":"...","matched":boolean}`.

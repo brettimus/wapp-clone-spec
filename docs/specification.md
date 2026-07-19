@@ -10,8 +10,10 @@ by `quick-app`. The twin MUST accept quick-app's outbound calls, produce inbound
 webhooks its parser consumes, and expose separate driver and operator APIs for
 tests. Full WhatsApp, WhatsApp Web, and Meta Graph fidelity are non-goals.
 
-The reference runtime is Node.js 20 or newer, TypeScript, a single process, one
-SQLite file, and filesystem-backed media. Default application origin:
+The reference runtime is Node.js 20 or newer, TypeScript compiled before start,
+a single process, one SQLite file, and filesystem-backed media. An implementation
+using built-in `node:sqlite` MUST declare Node.js 22.5 or newer; a Node 20
+implementation MUST select and declare a compatible SQLite package. Default application origin:
 `http://127.0.0.1:3010`.
 
 ## 2. Plane model
@@ -27,8 +29,8 @@ Meta-shaped errors. It MUST NOT expose test controls.
 `/sim` lets a human, script, or agent act as an end user: create a contact,
 inject a message, click a reply, upload a fixture, read transcript events, wait
 for an outbound reply, or subscribe to live events. It is a test-only driver,
-not a Meta API. It uses the admin credential but is conceptually distinct from
-operator control. It uses a simulator credential with no operator capability.
+not a Meta API. It uses a simulator credential with no operator capability and
+is conceptually distinct from operator control.
 
 ### 2.3 Operator control plane
 
@@ -70,16 +72,19 @@ or webhook configuration controls.
 | `TWIN_PORT` | `3010` | product/simulation listener port |
 | `TWIN_CONTROL_HOST` | unset | bind host used only when control port is set |
 | `TWIN_CONTROL_PORT` | unset | when set, move `/__twin` to this separate listener |
-| `TWIN_ACCESS_TOKEN` | dev-only documented value | Graph bearer |
-| `TWIN_SIM_TOKEN` | dev-only documented value | simulator and UI bearer |
-| `TWIN_CONTROL_TOKEN` | dev-only documented value | operator-only bearer |
+| `NODE_ENV` | `development` | `development`, `test`, or `production` behavior |
+| `TWIN_ACCESS_TOKEN` | `dev-graph-token` in development only | Graph bearer |
+| `TWIN_SIM_TOKEN` | `dev-sim-token` in development only | simulator and UI bearer |
+| `TWIN_CONTROL_TOKEN` | `dev-control-token` in development only | operator-only bearer |
 | `TWIN_DB_PATH` | `./data/twin.sqlite3` | SQLite database |
 | `TWIN_MEDIA_DIR` | `./data/media` | media byte store |
 | `TWIN_PUBLIC_BASE_URL` | request origin | externally reachable origin used in media URLs |
 | `TWIN_STRICT_RECIPIENTS` | `false` | reject unknown recipients |
 | `TWIN_VALIDATE_LIMITS` | `false` | enforce supported Meta-like limits |
 
-Real secrets MUST have no defaults in non-development mode. Logs and build
+All three tokens MUST be present, non-empty, and pairwise distinct. Production
+MUST refuse development defaults. `TWIN_PORT` must be an integer from 1 through
+65535. Real secrets MUST have no defaults outside development mode. Logs and build
 metadata MUST redact all tokens, signatures, and URL query credentials.
 When `TWIN_CONTROL_PORT` is unset, `/__twin` shares the main listener. When set,
 the main listener returns opaque 404 for `/__twin`; the control listener serves
@@ -113,8 +118,9 @@ The first useful loop is mandatory:
 5. A human or agent observes both messages in sequence.
 
 Accepted outbound messages progress through `sent`, `delivered`, then `read`
-using configurable deterministic delays. Equal or decreasing delays MUST either
-be rejected or explicitly enabled as an out-of-order test scenario. A configured
+using configurable deterministic delays. Nondecreasing delays are accepted, and
+equal due times are processed in lifecycle order. Decreasing delays are rejected
+unless explicitly enabled as an out-of-order fault scenario. A configured
 terminal `failed` scenario MUST suppress later success statuses.
 
 ## 7. Delivery behavior
@@ -136,7 +142,7 @@ terminal `failed` scenario MUST suppress later success statuses.
 - Simulator and operator tokens MUST differ. Neither token authorizes the other
   plane; the Graph token authorizes neither.
 - Bearer auth is required for every authenticated HTTP request.
-- Query-string admin auth is allowed only for an actual `GET /sim/ws` WebSocket
+- Query-string simulator auth is allowed only for an actual `GET /sim/ws` WebSocket
   upgrade because browser WebSockets cannot set Authorization headers.
 - Unknown API paths return JSON 404. Non-API navigation may fall back to the SPA.
 - A reverse proxy MAY map different external origins to the three planes, but
@@ -149,8 +155,21 @@ text composer, reply-button activation, attachment representation, delivery
 ticks, reconnect state, and deterministic error feedback. A browser agent must
 be able to complete workflows using roles and accessible names rather than
 coordinates. Rendering arbitrary message text MUST not execute markup or URLs.
+The simulator credential field MUST be labeled “Simulator token”, never “Admin
+token” or “Control token”.
 
-## 10. Conformance rule
+## 10. Distribution contract
+
+Every implementation MUST provide `npm run build`, `npm start`, and `npm test`.
+`npm start` starts the compiled production entrypoint and honors the environment
+table. `npm test` builds as needed and runs without Bun. Readiness is established
+only by a successful `/healthz`, with a recommended 10-second harness timeout.
+On SIGTERM the direct server process MUST stop accepting requests, close storage,
+release its port, and exit within five seconds. Harnesses launched through a
+package manager SHOULD terminate the process group rather than assuming the
+package-manager parent owns the listening socket.
+
+## 11. Conformance rule
 
 The stable contract is [api-contract.md](api-contract.md). The known limits are
 [fidelity-gaps.md](fidelity-gaps.md). Every implementation slice ships with unit

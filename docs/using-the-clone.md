@@ -2,7 +2,7 @@
 
 ## Human via UI
 
-1. Open the clone origin and enter the simulator credential.
+1. Open the clone origin and enter the “Simulator token” credential.
 2. Create a conversation with a test `wa_id` and optional profile name.
 3. Send text or activate a displayed reply button.
 4. Observe connection state, ordered inbound/outbound bubbles, and delivery ticks.
@@ -13,7 +13,7 @@ must not expose callback, raw delivery, fault, or request-log administration.
 
 ## Browser agent via UI
 
-Use roles and accessible names: “Admin token”, “Connect”, “New conversation”,
+Use roles and accessible names: “Simulator token”, “Connect”, “New conversation”,
 “Phone number”, “Message”, “Send”, and button titles. Wait for explicit
 connection/transcript state, not animation delays. Record the observed `seq` or
 wamid as evidence. After reconnect, confirm no duplicate event appears.
