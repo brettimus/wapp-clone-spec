@@ -1,0 +1,4 @@
+interface:
+  display_name: "Use Wapp Clone"
+  short_description: "Drive and test apps against a local WhatsApp clone"
+  default_prompt: "Use the Wapp Clone UI or simulation API to test this application safely and report evidence."

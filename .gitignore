@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules/
+data/
+*.sqlite
+*.sqlite3
+*.db
+coverage/
+dist/
+test-results/
+playwright-report/
+.DS_Store

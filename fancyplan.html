@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wapp Clone — Node.js implementation blueprint</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--paper:#f7f3ea;--ink:#19231f;--muted:#61706a;--line:#d6d0c4;--card:#fffdf8;--green:#176b52;--mint:#dceee6;--amber:#b55f22;--blue:#245b78;--red:#a53b33}
+    *{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}
+    main{max-width:1120px;margin:auto;padding:64px 28px 96px} h1,h2,h3{font-family:"Instrument Serif",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+    h1{font-size:clamp(54px,8vw,96px);max-width:850px} h2{font-size:40px;margin:72px 0 24px} h3{font-size:25px}.kicker{font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--green)}
+    .lede{font:25px/1.4 "Instrument Serif",Georgia,serif;max-width:780px;color:#34453e;margin:24px 0 34px}.meta{display:flex;gap:10px;flex-wrap:wrap}.pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:13px}
+    .rule{height:1px;background:var(--line);margin:48px 0}.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}.plane{grid-column:span 3;min-height:185px}.plane b{display:block;margin:13px 0 7px}.num{font:36px "Instrument Serif",serif;color:var(--green)}
+    .arch{grid-column:span 12;padding:28px}.timeline{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.stage{display:grid;grid-template-columns:52px 1fr;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}.stage p{margin:7px 0 0;color:var(--muted)}
+    table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line)}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+    code{font-size:.88em;background:#ece8df;padding:2px 5px;border-radius:4px}.callout{border-left:4px solid var(--amber);padding:18px 22px;background:#fff8e9}.good{border-left-color:var(--green);background:var(--mint)}
+    .risk{grid-column:span 4}.risk strong{color:var(--red)} ul{padding-left:20px}.footer{margin-top:72px;color:var(--muted);font-size:13px}@media(max-width:800px){.plane,.risk{grid-column:span 12}.timeline{grid-template-columns:1fr}main{padding:38px 18px}h2{margin-top:52px}}
+  </style>
+  <script type="module">import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';mermaid.initialize({startOnLoad:true,theme:'neutral',flowchart:{curve:'basis'}});</script>
+</head>
+<body><main>
+  <div class="kicker">Implementation blueprint · July 2026</div>
+  <h1>A WhatsApp test twin with honest boundaries.</h1>
+  <p class="lede">A standalone public specification for a Node.js twin targeted at the WhatsApp behavior exercised by <code>quick-app</code>—drivable by humans and agents, deterministic under failure, and explicit about what it does not clone.</p>
+  <div class="meta"><span class="pill">Node.js 20+</span><span class="pill">TypeScript</span><span class="pill">SQLite</span><span class="pill">Filesystem media</span><span class="pill">Agent Skill included</span><span class="pill">MIT</span></div>
+
+  <h2>Four surfaces, three trust boundaries</h2>
+  <div class="grid">
+    <div class="card plane"><span class="num">01</span><b>Graph compatibility</b><span>Application sends messages and fetches media with a Graph bearer.</span></div>
+    <div class="card plane"><span class="num">02</span><b>Simulation driver</b><span>Human or agent acts as a WhatsApp user using a simulator-only token.</span></div>
+    <div class="card plane"><span class="num">03</span><b>Operator control</b><span>Administrator configures callbacks, faults, evidence, and redelivery with a distinct token.</span></div>
+    <div class="card plane"><span class="num">04</span><b>WhatsApp-like UI</b><span>Accessible, deterministic client over simulation only; no operator capability.</span></div>
+    <div class="card arch"><pre class="mermaid">flowchart LR
+      QA["quick-app or compatible consumer"] -->|"Graph bearer: send and media"| G["Graph plane"]
+      G --> C["Node twin core"]
+      U["Human or browser agent"] --> UI["WhatsApp-like UI"]
+      UI -->|"sim token"| S["Simulation driver"]
+      S --> C
+      O["Test administrator"] -->|"control token"| A["Operator control"]
+      A --> C
+      C -->|"signed webhook"| QA
+      C --> DB[("SQLite + media")]
+    </pre></div>
+  </div>
+
+  <h2>The first useful slice</h2>
+  <div class="callout good"><strong>Stage 1 is already end-to-end.</strong> A simulator injects text; the twin persists it and POSTs a Meta-shaped webhook; the application replies through the Graph route; the reply appears in the ordered thread. No layer-only milestone is accepted.</div>
+  <div class="card arch" style="margin-top:16px"><pre class="mermaid">sequenceDiagram
+    participant D as Driver or UI
+    participant T as Node twin
+    participant Q as quick-app
+    D->>T: Inject text after sequence N
+    T->>T: Persist inbound and event N+1
+    T->>Q: Signed Meta-shaped webhook
+    Q-->>T: 200 acknowledgement
+    Q->>T: POST phone-number-id/messages
+    T->>T: Persist outbound and schedule statuses
+    T-->>D: Outbound event after N
+  </pre></div>
+
+  <h2>Vertical delivery sequence</h2>
+  <div class="timeline">
+    <div class="stage"><span class="num">0</span><div><h3>Executable shell</h3><p>Boot, migrations, health, static UI fallback, isolated harness, secret-safe logs.</p></div></div>
+    <div class="stage"><span class="num">1</span><div><h3>Conversation loop</h3><p>Text inject, webhook, Graph reply, ordered transcript, exact auth failures.</p></div></div>
+    <div class="stage"><span class="num">2</span><div><h3>Human and agent UI</h3><p>Accessible threads, composer, polling, stable selectors, mobile smoke.</p></div></div>
+    <div class="stage"><span class="num">3</span><div><h3>Reliable realtime</h3><p>Global sequence, replay-safe WebSocket, wait-outbound, persisted status alarms.</p></div></div>
+    <div class="stage"><span class="num">4</span><div><h3>Interaction and faults</h3><p>Buttons, CTA, request evidence, atomic one-shot faults, exact retry counts.</p></div></div>
+    <div class="stage"><span class="num">5</span><div><h3>Media loop</h3><p>Fixtures, two-step bearer fetch, expiring signatures, declared and actual limits.</p></div></div>
+    <div class="stage"><span class="num">6</span><div><h3>Webhook operations</h3><p>HMAC, challenge, identities, bounded retries, redelivery, raw batch fixtures.</p></div></div>
+    <div class="stage"><span class="num">7</span><div><h3>quick-app gate</h3><p>All named scenarios plus a direct running/module integration and topology preflight.</p></div></div>
+    <div class="stage"><span class="num">8</span><div><h3>Distribution</h3><p>CI, upgrades, shutdown, limits, SSRF guidance, secrets scan, release checklist.</p></div></div>
+  </div>
+
+  <h2>Compatibility gates</h2>
+  <table><thead><tr><th>Area</th><th>Mandatory scenarios</th><th>Proof</th></tr></thead><tbody>
+    <tr><td>Send and retry</td><td>happy-text; retry-5xx; retry-timeout; no-retry-4xx; no-retry-429</td><td>Ordered request evidence and exact cardinality</td></tr>
+    <tr><td>Interactions</td><td>button context; fallback-interactive; fallback-cta</td><td>Failed interactive followed by one readable text send</td></tr>
+    <tr><td>Media</td><td>happy; declared oversize; actual oversize; bad signature</td><td>Metadata and binary hop evidence, both authenticated</td></tr>
+    <tr><td>Webhook</td><td>roundtrip; HMAC; challenge; redelivery/dedup; status-only; batch fixture</td><td>Raw-body signature and stable delivery identity</td></tr>
+    <tr><td>Runtime</td><td>reconnect; overdue alarm; migration; shutdown; redaction</td><td>Black-box restart and security checks</td></tr>
+  </tbody></table>
+
+  <h2>Network model</h2>
+  <div class="grid">
+    <div class="card" style="grid-column:span 6"><h3>Application → clone</h3><p>Set the application's bare Graph base URL and access token. A remote application may need private ingress to reach a laptop clone.</p></div>
+    <div class="card" style="grid-column:span 6"><h3>Clone → application</h3><p>Set the callback URL, verify token, and optional app secret. A remote clone needs a tunnel/private ingress to reach a local callback.</p></div>
+  </div>
+
+  <h2>Risks held in the open</h2>
+  <div class="grid">
+    <div class="card risk"><strong>Not full Meta fidelity</strong><p>Singleton normal webhooks, synthetic identities, accelerated retry, and partial message breadth are deliberate.</p></div>
+    <div class="card risk"><strong>Control is powerful</strong><p>Callback configuration is an SSRF capability. Public deployments isolate or disable operator routes.</p></div>
+    <div class="card risk"><strong>Replay is not integration</strong><p>Contract simulators are evidence, but conformance also runs the actual quick-app path.</p></div>
+  </div>
+
+  <h2>Verification completed during specification work</h2>
+  <div class="callout"><strong>Existing implementation probe:</strong> 192 backend tests and 66 UI tests passed. A live local clone passed 16/16 black-box consumer scenarios. The actual quick-app WhatsApp modules passed 19/19 targeted tests. This validates the extracted contract, but the requested Node host remains an implementation deliverable described by this repository.</div>
+
+  <div class="footer">Deliverables: normative specification · precise API contract · generalized topology guide · fidelity register · vertical implementation plan · installable agent skill · security and conformance rules.</div>
+</main></body></html>
